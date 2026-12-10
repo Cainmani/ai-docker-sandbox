@@ -116,6 +116,14 @@ jobs:
             crontab -l | grep -q auto_update.sh
             pgrep -x cron
           '
+          # Node 22 stays the default; Node 26 sits alongside it in /opt/node-26.
+          # A separate exec with set -e, so that each line can fail the step.
+          docker compose -p "$COMPOSE_PROJECT_NAME" exec -T --user "$USER_NAME" ai bash -lc '
+            set -euo pipefail
+            node --version | grep "^v22\."
+            /opt/node-26/bin/node --version | grep "^v26\."
+            PATH=/opt/node-26/bin:$PATH npm --version
+          '
 
       - name: Verify image Git and relative worktree relocation
         working-directory: docker

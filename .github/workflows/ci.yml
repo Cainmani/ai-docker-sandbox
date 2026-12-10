@@ -310,9 +310,11 @@ jobs:
           stale=0
 
           # Extract pinned versions from install_cli_tools.sh (auto-installed
-          # tools) and router_utils.sh (the opt-in routers, installed on demand).
+          # tools), router_utils.sh (the opt-in routers, installed on demand)
+          # and the Dockerfile (Node 26, installed alongside Node 22).
           SCRIPT="docker/install_cli_tools.sh"
           ROUTER_SCRIPT="docker/lib/router_utils.sh"
+          DOCKERFILE="docker/Dockerfile"
 
           check_npm() {
             local pkg="$1"
@@ -353,6 +355,23 @@ jobs:
             fi
           }
 
+          # Newest 26.x release on nodejs.org (releases only, no pre-releases)
+          check_node26() {
+            local pinned="$1"
+            local latest
+            latest=$(curl -fsSL https://nodejs.org/dist/index.json 2>/dev/null \
+              | grep -oP '"version":\s*"v\K26\.[0-9]+\.[0-9]+(?=")' \
+              | sort -V | tail -n 1 || true)
+            if [ -z "$latest" ]; then
+              echo "⚠ Node 26: could not query nodejs.org (pinned: $pinned)"
+            elif [ "$pinned" = "$latest" ]; then
+              echo "✓ Node 26: $pinned (up to date)"
+            else
+              echo "⚠ Node 26: pinned $pinned → latest $latest (UPDATE AVAILABLE)"
+              stale=$((stale + 1))
+            fi
+          }
+
           # Parse pinned versions from the script
           gemini_ver=$(grep -oP '@google/gemini-cli@\K[0-9.]+' "$SCRIPT" | head -1)
           codex_ver=$(grep -oP '@openai/codex@\K[0-9.]+' "$SCRIPT" | head -1)
@@ -361,6 +380,7 @@ jobs:
           ninerouter_ver=$(grep -oP '9router@\K[0-9.]+' "$ROUTER_SCRIPT" | head -1)
           omniroute_ver=$(grep -oP 'omniroute@\K[0-9.]+' "$ROUTER_SCRIPT" | head -1)
           openai_ver=$(grep -oP 'openai==\K[0-9.]+' "$SCRIPT" | head -1)
+          node26_ver=$(grep -oP '^ARG NODE_26_VERSION=\K[0-9.]+' "$DOCKERFILE" | head -1)
 
           echo "Pinned versions found in $SCRIPT:"
           echo "  @google/gemini-cli: ${gemini_ver:-NOT FOUND}"
@@ -370,6 +390,7 @@ jobs:
           echo "  9router: ${ninerouter_ver:-NOT FOUND}"
           echo "  omniroute: ${omniroute_ver:-NOT FOUND}"
           echo "  openai (pip): ${openai_ver:-NOT FOUND}"
+          echo "  Node 26 ($DOCKERFILE): ${node26_ver:-NOT FOUND}"
           echo ""
 
           # Check each against registry
@@ -380,6 +401,7 @@ jobs:
           [ -n "$ninerouter_ver" ] && check_npm "9router" "$ninerouter_ver"
           [ -n "$omniroute_ver" ] && check_npm "omniroute" "$omniroute_ver"
           [ -n "$openai_ver" ] && check_pip "openai" "$openai_ver"
+          [ -n "$node26_ver" ] && check_node26 "$node26_ver"
 
           echo ""
           if [ "$stale" -gt 0 ]; then

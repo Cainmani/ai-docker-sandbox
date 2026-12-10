@@ -197,6 +197,18 @@ Test-Assertion "Dockerfile installs Node.js (including npm)" {
     }
 } "Dockerfile missing NodeSource Node.js package (which includes npm)"
 
+# Node 26 alongside the default Node 22: a pinned 26.x tarball from nodejs.org,
+# checked with sha256sum before it is unpacked into /opt/node-26.
+Test-Assertion "Dockerfile installs pinned Node 26 into /opt/node-26" {
+    if (Test-Path $dockerFile) {
+        $content = Get-Content $dockerFile -Raw
+        ($content -match '(?m)^ARG NODE_26_VERSION=26\.\d+\.\d+\s*$') -and
+        ($content -match '(?s)https://nodejs\.org/dist/v\$\{NODE_26_VERSION\}/node-v\$\{NODE_26_VERSION\}-linux-\$\{node_arch\}\.tar\.gz.*?sha256sum --check.*?-C /opt/node-26 --strip-components=1')
+    } else {
+        $false
+    }
+} "Dockerfile missing the pinned Node 26 tarball (nodejs.org download, sha256sum check, unpack into /opt/node-26)"
+
 # ============================================================================
 # PHASE 3: CONFIGURATION VALIDATION
 # ============================================================================

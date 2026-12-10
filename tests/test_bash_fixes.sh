@@ -226,6 +226,15 @@ else
     fail "Dockerfile does not install bubblewrap"
 fi
 
+# Node 26 alongside the default Node 22: a pinned 26.x tarball from nodejs.org,
+# checked with sha256sum before it is unpacked into /opt/node-26.
+if grep -qE '^ARG NODE_26_VERSION=26\.[0-9]+\.[0-9]+$' docker/Dockerfile \
+    && grep -Pzq '(?s)https://nodejs\.org/dist/v\$\{NODE_26_VERSION\}/node-v\$\{NODE_26_VERSION\}-linux-\$\{node_arch\}\.tar\.gz.*?sha256sum --check.*?-C /opt/node-26 --strip-components=1' docker/Dockerfile; then
+    pass "Dockerfile installs pinned Node 26 into /opt/node-26 (checksum checked)"
+else
+    fail "Dockerfile missing the pinned Node 26 tarball (nodejs.org download, sha256sum check, unpack into /opt/node-26)"
+fi
+
 if grep -q 'seccomp=unconfined' docker/docker-compose.yml; then
     pass "Compose permits nested bubblewrap namespaces"
 else

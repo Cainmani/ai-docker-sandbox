@@ -5,6 +5,13 @@ All notable changes to AI Docker CLI Manager will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Container rebuild required to get Node 26.
+
+### Added
+- **Node 26 alongside Node 22.** The image now includes the official Node.js 26 build (26.15.0) in `/opt/node-26`, for projects that need Node 26. Node 22 stays the default `node`; put `/opt/node-26/bin` first on `PATH` to use Node 26, for one command or a whole shell. The version and its checksums are pinned in the Dockerfile and checked during the build, and CI's weekly pin check flags a newer 26.x. See the [CLI Tools Guide](docs/CLI_TOOLS_GUIDE.md#node-26-alongside-node-22).
+
 ## [1.6.0] - 2026-10-08
 
 Container rebuild/recreate required for the updater fixes to take effect.
@@ -494,6 +501,7 @@ Maintenance release shipping the full-application audit remediation (131 finding
 | 1.0.1 | 2025-12-11 | Add version display and Report Issue link |
 | 1.0.0 | 2025-12-11 | Initial production release |
 
+[Unreleased]: https://github.com/Cainmani/ai-docker-sandbox/compare/v1.6.0...HEAD
 [1.6.0]: https://github.com/Cainmani/ai-docker-sandbox/compare/v1.5.5...v1.6.0
 [1.4.0]: https://github.com/Cainmani/ai-docker-sandbox/compare/v1.3.5...v1.4.0
 [1.3.5]: https://github.com/Cainmani/ai-docker-sandbox/compare/v1.3.4...v1.3.5
