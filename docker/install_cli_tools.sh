@@ -48,6 +48,11 @@ INSTALL_STATUS_FILE="${HOME}/.cli_install_status"
 # and the structured marker records STATUS=partial.
 REQUIRED_TOOLS="claude gh codex"
 
+# Playwright CLI pin: a name@version literal (CI's check-pinned-versions greps
+# it). Held in ~/.npm-pinned-tools so the weekly updater never moves it: each
+# release expects one Chromium build, and depends on a Playwright pre-release.
+PLAYWRIGHT_CLI_PIN="@playwright/cli@0.1.25"
+
 # Install mode: "install" (first run), "repair" (retry only missing/broken
 # tools), or "force" (reinstall everything, non-destructively).
 INSTALL_MODE="install"
@@ -112,8 +117,29 @@ tool_healthy() {
         9router)    npm list -g 9router >/dev/null 2>&1 ;;
         omniroute)  npm list -g omniroute >/dev/null 2>&1 ;;
         openai)     pip3 show openai >/dev/null 2>&1 ;;
+        playwright-cli) playwright_cli_healthy ;;
         *)          return 1 ;;
     esac
+}
+
+# Playwright CLI works only with the Chromium build its release expects. The
+# dry run names that build's folder; Playwright marks a finished install there.
+playwright_cli_healthy() {
+    local dir
+    NO_UPDATE_NOTIFIER=1 playwright-cli --version >/dev/null 2>&1 || return 1
+    dir=$(NO_UPDATE_NOTIFIER=1 playwright-cli install-browser chromium --no-shell --dry-run 2>/dev/null \
+        | sed -n 's/^[[:space:]]*Install location:[[:space:]]*//p' | head -n1)
+    [ -n "$dir" ] && [ -f "$dir/INSTALLATION_COMPLETE" ]
+}
+
+# Record a name@version pin in the manifest auto_update.sh holds, replacing an
+# older pin for the same package and keeping every other line (router pins).
+record_npm_pin() {
+    local pin=$1 manifest="${HOME}/.npm-pinned-tools"
+    {
+        [ -f "$manifest" ] && awk -v name="${pin%@*}" '{ n = $0; sub(/@[^@]*$/, "", n) } n != name' "$manifest"
+        printf '%s\n' "$pin"
+    } > "${manifest}.tmp.$$" && mv -f "${manifest}.tmp.$$" "$manifest"
 }
 
 # Decide whether a tool needs (re)installation for the current mode:
@@ -313,6 +339,9 @@ get_version() {
         omniroute)
             npm list -g omniroute 2>/dev/null | grep 'omniroute' | cut -d'@' -f2 || echo "not installed"
             ;;
+        playwright-cli)
+            NO_UPDATE_NOTIFIER=1 playwright-cli --version 2>/dev/null | head -n1 || echo "not installed"
+            ;;
         *)
             echo "unknown"
             ;;
@@ -330,6 +359,7 @@ save_versions() {
     echo "9router=$(get_version 9router)" >> "$TOOLS_VERSION_FILE"
     echo "omniroute=$(get_version omniroute)" >> "$TOOLS_VERSION_FILE"
     echo "opencode=$(get_version opencode)" >> "$TOOLS_VERSION_FILE"
+    echo "playwright-cli=$(get_version playwright-cli)" >> "$TOOLS_VERSION_FILE"
 }
 
 # Main installation function
@@ -575,8 +605,22 @@ install_cli_tools() {
         print_warning "OpenCode installation failed - can be installed manually with: npm install -g opencode-ai"
     fi
 
-    # The pin manifest (~/.npm-pinned-tools) is written by ai_router_install
-    # when a router is installed on demand - not here, since routers are opt-in.
+    # 7. Install Playwright CLI and the Chromium build it expects (a real browser
+    # for page checks and screenshots). Chromium goes to Playwright's default
+    # folder, ~/.cache/ms-playwright; its system libraries are in the Dockerfile.
+    update_install_status "Playwright CLI" "npm"
+    if ! should_install playwright-cli; then
+        : # already working - skipped in repair mode
+    elif npm_install_with_retry "$PLAYWRIGHT_CLI_PIN" "/tmp/playwright_cli_install.log" \
+        && NO_UPDATE_NOTIFIER=1 playwright-cli install-browser chromium --no-shell; then
+        print_success "Playwright CLI and its Chromium installed successfully"
+    else
+        print_warning "Playwright CLI or its Chromium failed to install - retried on the next container start"
+    fi
+    record_npm_pin "$PLAYWRIGHT_CLI_PIN"
+
+    # Router pins are written to the same manifest by ai_router_install when a
+    # router is installed on demand - not here, since routers are opt-in.
 
     # Save versions to file
     save_versions
@@ -601,7 +645,7 @@ create_marker_file() {
     # Routers (9router/omniroute) are intentionally excluded - they are opt-in,
     # installed on demand by the `9router`/`omniroute` commands, so their absence
     # is never a "partial install" and must not trigger --repair reinstalls.
-    local all_tools="claude gh gemini codex vibe-kanban opencode openai"
+    local all_tools="claude gh gemini codex vibe-kanban opencode openai playwright-cli"
 
     for tool in $all_tools; do
         if ! tool_healthy "$tool"; then

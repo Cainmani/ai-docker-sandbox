@@ -117,6 +117,24 @@ jobs:
             pgrep -x cron
           '
 
+      - name: Verify Playwright CLI and headless Chromium
+        working-directory: docker
+        run: |
+          set -euo pipefail
+          # A blank page only, so no outside site is needed. Proves the fixed
+          # library list in the Dockerfile runs the Chromium the pinned CLI expects.
+          docker compose -p "$COMPOSE_PROJECT_NAME" exec -T --user "$USER_NAME" -e NO_UPDATE_NOTIFIER=1 ai bash -lc '
+            set -euo pipefail
+            playwright-cli --help >/dev/null
+            dir=$(mktemp -d)
+            cd "$dir"
+            playwright-cli open about:blank
+            playwright-cli screenshot --filename="$dir/blank.png"
+            playwright-cli close
+            test "$(head -c 8 "$dir/blank.png" | od -An -tx1 | tr -d " \n")" = 89504e470d0a1a0a
+            rm -rf "$dir"
+          '
+
       - name: Verify image Git and relative worktree relocation
         working-directory: docker
         run: |

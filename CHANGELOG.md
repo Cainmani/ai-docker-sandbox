@@ -5,6 +5,13 @@ All notable changes to AI Docker CLI Manager will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Container rebuild required for Playwright CLI and its system libraries.
+
+### Added
+- **Playwright CLI** (`playwright-cli`) opens pages in a real, headless Chromium, clicks through them and saves screenshots, so AI agents can review the rendered page. It installs at first start with the Chromium build it expects (about 200 MiB, into `~/.cache/ms-playwright`), and the updater holds it at its pinned version, like the AI routers, because it depends on a Playwright pre-release. Chromium's system libraries are a fixed list in the image (about 200 MB). The CLI tools guide covers the browser profile, the snapshot folder and the agent skill.
+
 ## [1.6.0] - 2026-10-08
 
 Container rebuild/recreate required for the updater fixes to take effect.

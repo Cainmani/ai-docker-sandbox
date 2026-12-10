@@ -71,8 +71,37 @@ RUN apt-get update && apt-get install -y \
     # Security: fail2ban protects SSH from brute force attacks
     fail2ban \
     iptables \
+    # Chromium runtime libraries for Playwright CLI (installed per user by
+    # install_cli_tools.sh). A fixed list: Playwright's Ubuntu 24.04 list
+    # without xvfb (headless only) and fonts. Never run install-deps here.
+    libasound2t64 \
+    libatk-bridge2.0-0t64 \
+    libatk1.0-0t64 \
+    libatspi2.0-0t64 \
+    libcairo2 \
+    libcups2t64 \
+    libdbus-1-3 \
+    libdrm2 \
+    libgbm1 \
+    libglib2.0-0t64 \
+    libnspr4 \
+    libnss3 \
+    libpango-1.0-0 \
+    libx11-6 \
+    libxcb1 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxext6 \
+    libxfixes3 \
+    libxkbcommon0 \
+    libxrandr2 \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
+# Playwright CLI opens Playwright's own Chromium (installed at first start into
+# ~/.cache/ms-playwright) instead of looking for Google Chrome, which this
+# image does not include.
+ENV PLAYWRIGHT_MCP_BROWSER=chromium
 
 # Keep Ubuntu Git available at /usr/bin/git; select the image build by normal
 # /usr/local/bin PATH precedence. No workspace binaries or startup downloads.

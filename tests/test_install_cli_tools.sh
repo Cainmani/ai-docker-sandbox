@@ -87,6 +87,25 @@ case " $* " in
 esac
 exit 0
 SCRIPT
+
+    # Fake Playwright CLI: its Chromium counts as installed once the folder the
+    # dry run names holds INSTALLATION_COMPLETE. Installed by default (healthy).
+    export FAKE_PLAYWRIGHT_BROWSER_RESULT=success
+    cat > "$CASE_DIR/bin/playwright-cli" <<'SCRIPT'
+#!/usr/bin/env bash
+printf 'playwright-cli %s\n' "$*" >> "$FAKE_LOG"
+chromium="$HOME/.cache/ms-playwright/chromium-1255"
+case " $* " in
+    *' --version '*) printf '0.1.25\n' ;;
+    *' --dry-run '*) printf 'Chrome for Testing (playwright chromium v1255)\n  Install location:    %s\n' "$chromium" ;;
+    *' install-browser '*)
+        [ "$FAKE_PLAYWRIGHT_BROWSER_RESULT" = fail ] && exit 1
+        mkdir -p "$chromium" && : > "$chromium/INSTALLATION_COMPLETE" ;;
+esac
+exit 0
+SCRIPT
+    mkdir -p "$HOME/.cache/ms-playwright/chromium-1255"
+    : > "$HOME/.cache/ms-playwright/chromium-1255/INSTALLATION_COMPLETE"
     chmod +x "$CASE_DIR/bin/"*
     export PATH="$CASE_DIR/bin:$HOME/.npm-global/bin:/usr/bin:/bin"
 }
@@ -114,6 +133,12 @@ assert_log_not_contains "repair does not reinstall healthy npm tools" "npm insta
 assert_log_not_contains "repair does not invoke the Claude installer" "https://claude.ai/install.sh"
 assert_log_not_contains "repair does not reinstall healthy GitHub CLI" "apt-get install gh"
 assert_file_contains "repair writes a healthy structured marker" "$HOME/.cli_tools_installed" "STATUS=ok"
+if grep -qxF 'playwright-cli install-browser chromium --no-shell' "$FAKE_LOG"; then
+    fail "repair leaves a healthy Playwright Chromium alone"
+else
+    pass "repair leaves a healthy Playwright Chromium alone"
+fi
+assert_file_contains "healthy Playwright CLI is recorded in the marker" "$HOME/.cli_tools_installed" "TOOL_playwright-cli=ok"
 
 setup_case
 make_old_claude
@@ -140,6 +165,46 @@ assert_eq "missing required tool produces nonzero exit" 1 "$RUN_RC"
 assert_file_contains "required failure writes partial status" "$HOME/.cli_tools_installed" "STATUS=partial"
 assert_file_contains "required failure names Claude" "$HOME/.cli_tools_installed" "FAILED_TOOLS=claude"
 assert_file_contains "required failure writes per-tool failure" "$HOME/.cli_tools_installed" "TOOL_claude=failed"
+
+# First install: the pinned Playwright CLI, then the Chromium build it expects,
+# and the pin recorded for the updater without dropping a router's pin.
+setup_case
+rm -rf "$HOME/.cache/ms-playwright"
+printf '9router@0.5.40\n@playwright/cli@0.1.20\n' > "$HOME/.npm-pinned-tools"
+run_installer
+assert_eq "first install with Playwright CLI succeeds" 0 "$RUN_RC"
+assert_log_contains "first install installs the pinned Playwright CLI" "npm install -g @playwright/cli@0.1.25"
+if grep -qxF 'playwright-cli install-browser chromium --no-shell' "$FAKE_LOG"; then
+    pass "first install installs Chromium without the headless shell"
+else
+    fail "first install installs Chromium without the headless shell"
+fi
+assert_eq "Playwright CLI pin replaces its old pin and keeps the router's" \
+    "$(printf '9router@0.5.40\n@playwright/cli@0.1.25')" "$(cat "$HOME/.npm-pinned-tools")"
+assert_file_contains "installed Playwright CLI is recorded in the marker" "$HOME/.cli_tools_installed" "TOOL_playwright-cli=ok"
+
+# Repair: a missing Chromium makes the tool unhealthy, so both are reinstalled.
+setup_case
+make_old_claude
+rm -rf "$HOME/.cache/ms-playwright"
+run_installer --repair
+assert_eq "repair of a missing Chromium succeeds" 0 "$RUN_RC"
+assert_log_contains "repair reinstalls Playwright CLI when its Chromium is missing" "npm install -g @playwright/cli@0.1.25"
+if grep -qxF 'playwright-cli install-browser chromium --no-shell' "$FAKE_LOG"; then
+    pass "repair installs the missing Chromium"
+else
+    fail "repair installs the missing Chromium"
+fi
+
+# A failed Chromium download is reported, but Playwright CLI is not required.
+setup_case
+make_old_claude
+rm -rf "$HOME/.cache/ms-playwright"
+export FAKE_PLAYWRIGHT_BROWSER_RESULT=fail
+run_installer --repair
+assert_eq "failed Chromium download is not a required-tool failure" 0 "$RUN_RC"
+assert_file_contains "failed Chromium marks the install partial" "$HOME/.cli_tools_installed" "STATUS=partial"
+assert_file_contains "failed Chromium is recorded per tool" "$HOME/.cli_tools_installed" "TOOL_playwright-cli=failed"
 
 printf '%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

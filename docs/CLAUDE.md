@@ -39,6 +39,7 @@ Windows (.exe)                          Docker Container (Linux)
 | OpenAI Python SDK | `python3 -c "import openai"` | pip |
 | Vibe Kanban | `vibe-kanban` | npm |
 | OpenCode | `opencode` | npm (`opencode-ai`) |
+| Playwright CLI | `playwright-cli` | npm (`@playwright/cli`); its Chromium at first start (`~/.cache/ms-playwright`) |
 
 **Opt-in (not installed by default):** 9router / OmniRoute. Run `9router` or `omniroute` in the workspace to install one on demand (only one at a time) and start it; configure providers in the router's own dashboard.
 
@@ -113,7 +114,7 @@ The EXE embeds a 5.1 host and every child process is `powershell.exe` (never `pw
 ### npm version pins are literals, and the updater must not defeat them
 
 - CI's `check-pinned-versions` job **greps for literal `name@version` strings**: auto-installed tools in `install_cli_tools.sh`, and the routers in `docker/lib/router_utils.sh` (`AI_ROUTER_PIN_9ROUTER`/`AI_ROUTER_PIN_OMNIROUTE`). Keep the pins as literals even when refactoring into variables.
-- `auto_update.sh` updates every global npm package **except** those in the pin manifest `~/.npm-pinned-tools` (the credential-holding routers, whose version must only change via a release). `ai_router_install` writes its router line when a router is installed (other lines are kept); the updater excludes those names from `npm update -g` and still re-applies the pins afterwards as a guard.
+- `auto_update.sh` updates every global npm package **except** those in the pin manifest `~/.npm-pinned-tools` (the credential-holding routers, and Playwright CLI, whose Chromium build and pre-release Playwright must move together; these change only via a release). `ai_router_install` writes its router line when a router is installed and `install_cli_tools.sh` writes the Playwright CLI line (other lines are kept); the updater excludes those names from `npm update -g` and still re-applies the pins afterwards as a guard.
 
 ### The update status record is the single source of truth for update health
 
