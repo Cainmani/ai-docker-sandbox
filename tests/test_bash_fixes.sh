@@ -235,7 +235,9 @@ for lib in libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 \
     libxfixes3 libxkbcommon0 libxrandr2; do
     grep -qxF -- "    $lib \\" docker/Dockerfile || playwright_missing="$playwright_missing $lib"
 done
-if [ -z "$playwright_missing" ] && ! grep -v '^[[:space:]]*#' docker/Dockerfile | grep -qE 'install-deps|--with-deps'; then
+# One grep with no pipe: under pipefail, `grep -q` exiting at its first match
+# can kill a writer upstream (SIGPIPE), and the `!` would then read "none".
+if [ -z "$playwright_missing" ] && ! grep -qE '^[[:space:]]*([^#[:space:]].*)?(install-deps|--with-deps)' docker/Dockerfile; then
     pass "Dockerfile installs the fixed Chromium library list for Playwright CLI"
 else
     fail "Dockerfile lacks Chromium libraries for Playwright CLI (${playwright_missing# }) or runs install-deps"
