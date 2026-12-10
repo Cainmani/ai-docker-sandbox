@@ -114,5 +114,22 @@ ss() { printf 'State Recv-Q Send-Q Local Address:Port Peer Address:Port Process\
 assert_true "port_pids is empty when nothing listens" test -z "$(ai_router_port_pids 20128)"
 unset -f ss
 
+# ai_router_install replaces only the router pin in the shared pin manifest;
+# other tools' pins (e.g. @playwright/cli) are kept.
+npm() { case "$1" in list) return 1 ;; esac; return 0; }
+SAVED_HOME=$HOME
+export HOME="$TMP_DIR/pin-home"
+mkdir -p "$HOME"
+printf '@playwright/cli@0.1.25\nomniroute@3.8.48\n' > "$HOME/.npm-pinned-tools"
+ai_router_install 9router >/dev/null
+assert_true "router install keeps other tools' pins and replaces the router pin" \
+    test "$(cat "$HOME/.npm-pinned-tools")" = "$(printf '@playwright/cli@0.1.25\n9router@0.5.40')"
+rm -f "$HOME/.npm-pinned-tools"
+ai_router_install omniroute >/dev/null
+assert_true "router install creates the manifest when it is missing" \
+    test "$(cat "$HOME/.npm-pinned-tools")" = "omniroute@3.8.48"
+export HOME=$SAVED_HOME
+unset -f npm
+
 printf '%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

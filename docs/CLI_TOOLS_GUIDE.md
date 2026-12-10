@@ -16,6 +16,7 @@ The AI Docker CLI Manager automatically installs and manages a suite of AI comma
 | **OpenAI SDK** | `python3 -c "import openai"` | OpenAI Python SDK | [OpenAI Python](https://github.com/openai/openai-python) |
 | **Google Gemini CLI** | `gemini` | Google's AI assistant CLI | [Gemini CLI](https://github.com/google-gemini/gemini-cli) |
 | **Vibe Kanban** | `vibe-kanban` | Orchestrate AI agents in parallel via web UI | [Vibe Kanban](https://vibekanban.com) |
+| **Playwright CLI** | `playwright-cli` | Opens pages in a headless Chromium for checks and screenshots | [Playwright CLI](https://github.com/microsoft/playwright-cli) |
 
 ## Quick Start
 
@@ -138,6 +139,23 @@ HOST=0.0.0.0 PORT=3000 vibe-kanban
 - Gemini CLI (gemini)
 - GitHub CLI (gh)
 
+### Playwright CLI (browser checks and screenshots)
+
+Playwright CLI opens a page in a real, headless Chromium, clicks through it and saves screenshots, so an AI agent can review the rendered page rather than only its code.
+
+```bash
+playwright-cli open http://localhost:5173
+playwright-cli screenshot --filename=/tmp/home.png
+playwright-cli close
+```
+
+- **What it opens:** only the local app you are working on and the addresses your prompt names.
+- **Browser:** the container sets `PLAYWRIGHT_MCP_BROWSER=chromium`, so it uses Playwright's own Chromium, installed at first start into `~/.cache/ms-playwright`. Other Playwright installs share that folder, and `ai-docker cleanup` offers its older builds. Over SSH, add `--browser=chromium` to `open`.
+- **Browser profile:** kept in memory and lost when the browser closes. `open --persistent` keeps it, cookies included, on disk in the container until you run `playwright-cli delete-data` or rebuild.
+- **Output folder:** it writes page snapshots to a `.playwright-cli/` folder in the folder where it runs. Run it outside your repos, or set `PLAYWRIGHT_MCP_OUTPUT_DIR` to a folder outside them.
+- **Version:** the container holds it at the version that matches its Chromium. If it prints a notice to run `npm install -g @playwright/cli@latest`, don't: that breaks the pin. New versions come with container releases.
+- **Agent skill:** set it up yourself with `playwright-cli install --skills`, run from your home folder (`cd ~` first), never inside a repo. It adds the skill under `~/.claude/skills` and a config under `~/.playwright`.
+
 ## Health, Rescue and Cleanup
 
 ### `ai-docker status`
@@ -209,6 +227,7 @@ update-container-tools
   - npm packages (Gemini CLI, Codex CLI, Vibe Kanban)
   - Python packages (OpenAI SDK)
   - System packages (GitHub CLI)
+  - Not updated: Playwright CLI and the AI routers stay at their pinned versions until a container release
 
 ### Customize Update Schedule
 

@@ -45,6 +45,7 @@ setup_case() {
     export FAKE_NPM_INSTALL_RC=0
     export FAKE_APT_UPGRADE_RC=0
     export FAKE_NPM_ROOT=''
+    export FAKE_NPM_LIST_OUTPUT=''
     mkdir -p "$HOME" "$CASE_DIR/bin"
     : > "$FAKE_LOG"
 
@@ -69,6 +70,7 @@ case " $* " in
         [ -n "${FAKE_CODEX_AFTER_VERSION:-}" ] && printf '%s' "$FAKE_CODEX_AFTER_VERSION" > "$FAKE_STATE.codex-version"
         [ -n "${FAKE_CODEX_AFTER_RC:-}" ] && printf '%s' "$FAKE_CODEX_AFTER_RC" > "$FAKE_STATE.codex-rc"
         printf 'simulated npm update\n'; exit "$FAKE_NPM_UPDATE_RC" ;;
+    *' list -g '*) printf '%s\n' "$FAKE_NPM_LIST_OUTPUT"; exit 0 ;;
     *' install -g '*) exit "$FAKE_NPM_INSTALL_RC" ;;
     *' cache clean --force '*) exit 0 ;;
     *) exit 0 ;;
@@ -309,6 +311,35 @@ if grep -E '^npm update -g' "$FAKE_LOG" | grep -Fq '9router'; then
 else
     pass "pinned package is excluded from npm update"
 fi
+unset PINNED_TOOLS_FILE
+
+# A scoped pin at its pinned version is held, not "restored" on every run:
+# the version is the text after the last @, not the scope.
+setup_case
+printf '@playwright/cli@0.1.25\n' > "$HOME/.npm-pinned-tools"
+export PINNED_TOOLS_FILE="$HOME/.npm-pinned-tools"
+export FAKE_NPM_BEFORE=$'/fake/lib/node_modules/@playwright/cli\n/fake/lib/node_modules/vibe-kanban'
+export FAKE_NPM_AFTER="$FAKE_NPM_BEFORE"
+export FAKE_NPM_LIST_OUTPUT=$'/fake/lib\n└── @playwright/cli@0.1.25'
+run_updater --apply
+assert_eq "held scoped pin leaves the update successful" 0 "$RUN_RC"
+assert_log_contains "unpinned package beside a scoped pin is updated" "npm update -g vibe-kanban"
+if grep -E '^npm update -g' "$FAKE_LOG" | grep -Fq '@playwright/cli'; then
+    fail "scoped pinned package is excluded from npm update"
+else
+    pass "scoped pinned package is excluded from npm update"
+fi
+assert_log_not_contains "scoped pin at its version is not reinstalled" "npm install -g @playwright/cli@0.1.25"
+
+# A scoped pin that moved is still restored.
+setup_case
+printf '@playwright/cli@0.1.25\n' > "$HOME/.npm-pinned-tools"
+export PINNED_TOOLS_FILE="$HOME/.npm-pinned-tools"
+export FAKE_NPM_BEFORE='/fake/lib/node_modules/@playwright/cli'
+export FAKE_NPM_AFTER="$FAKE_NPM_BEFORE"
+export FAKE_NPM_LIST_OUTPUT=$'/fake/lib\n└── @playwright/cli@0.1.26'
+run_updater --apply
+assert_log_contains "moved scoped pin is restored" "npm install -g @playwright/cli@0.1.25"
 unset PINNED_TOOLS_FILE
 
 # Review regression: a failed check stage is not erased by a later success.

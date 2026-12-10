@@ -197,6 +197,35 @@ Test-Assertion "Dockerfile installs Node.js (including npm)" {
     }
 } "Dockerfile missing NodeSource Node.js package (which includes npm)"
 
+# Playwright CLI's Chromium needs these system libraries: a fixed list
+# (Playwright's Ubuntu 24.04 list without xvfb and fonts), never install-deps.
+$playwrightLibraries = @(
+    'libasound2t64', 'libatk-bridge2.0-0t64', 'libatk1.0-0t64', 'libatspi2.0-0t64',
+    'libcairo2', 'libcups2t64', 'libdbus-1-3', 'libdrm2', 'libgbm1', 'libglib2.0-0t64',
+    'libnspr4', 'libnss3', 'libpango-1.0-0', 'libx11-6', 'libxcb1', 'libxcomposite1',
+    'libxdamage1', 'libxext6', 'libxfixes3', 'libxkbcommon0', 'libxrandr2'
+)
+Test-Assertion "Dockerfile installs the fixed Chromium library list for Playwright CLI" {
+    if (Test-Path $dockerFile) {
+        $content = Get-Content $dockerFile -Raw
+        $code = ($content -split "`r?`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
+        $missing = @($playwrightLibraries | Where-Object { $content -notmatch ('(?m)^\s+' + [regex]::Escape($_) + ' \\\s*$') })
+        ($missing.Count -eq 0) -and ($code -notmatch 'install-deps|--with-deps')
+    } else {
+        $false
+    }
+} "Dockerfile is missing Chromium libraries for Playwright CLI, or installs them with install-deps"
+
+Test-Assertion "Dockerfile makes Playwright CLI open Playwright's Chromium" {
+    if (Test-Path $dockerFile) {
+        $content = Get-Content $dockerFile -Raw
+        ($content -match '(?m)^ENV PLAYWRIGHT_MCP_BROWSER=chromium\s*$') -and
+        ($content -notmatch 'PLAYWRIGHT_BROWSERS_PATH')
+    } else {
+        $false
+    }
+} "Dockerfile must set PLAYWRIGHT_MCP_BROWSER=chromium and must not set PLAYWRIGHT_BROWSERS_PATH"
+
 # ============================================================================
 # PHASE 3: CONFIGURATION VALIDATION
 # ============================================================================

@@ -226,6 +226,28 @@ else
     fail "Dockerfile does not install bubblewrap"
 fi
 
+# Playwright CLI: Chromium's system libraries are a fixed list in the Dockerfile
+# (Playwright's Ubuntu 24.04 list without xvfb and fonts), never install-deps.
+playwright_missing=""
+for lib in libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 \
+    libcairo2 libcups2t64 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libnspr4 \
+    libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 \
+    libxfixes3 libxkbcommon0 libxrandr2; do
+    grep -qxF -- "    $lib \\" docker/Dockerfile || playwright_missing="$playwright_missing $lib"
+done
+# One grep with no pipe: under pipefail, `grep -q` exiting at its first match
+# can kill a writer upstream (SIGPIPE), and the `!` would then read "none".
+if [ -z "$playwright_missing" ] && ! grep -qE '^[[:space:]]*([^#[:space:]].*)?(install-deps|--with-deps)' docker/Dockerfile; then
+    pass "Dockerfile installs the fixed Chromium library list for Playwright CLI"
+else
+    fail "Dockerfile lacks Chromium libraries for Playwright CLI (${playwright_missing# }) or runs install-deps"
+fi
+if grep -qx 'ENV PLAYWRIGHT_MCP_BROWSER=chromium' docker/Dockerfile && ! grep -q 'PLAYWRIGHT_BROWSERS_PATH' docker/Dockerfile; then
+    pass "Playwright CLI opens Playwright's Chromium; browsers stay in Playwright's default folder"
+else
+    fail "Dockerfile must set PLAYWRIGHT_MCP_BROWSER=chromium and must not set PLAYWRIGHT_BROWSERS_PATH"
+fi
+
 if grep -q 'seccomp=unconfined' docker/docker-compose.yml; then
     pass "Compose permits nested bubblewrap namespaces"
 else
