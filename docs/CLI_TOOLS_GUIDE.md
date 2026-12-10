@@ -138,6 +138,25 @@ HOST=0.0.0.0 PORT=3000 vibe-kanban
 - Gemini CLI (gemini)
 - GitHub CLI (gh)
 
+## Node 26 alongside Node 22
+
+The default `node` and `npm` are Node 22, which the npm-installed CLI tools use. The image also includes Node 26 in `/opt/node-26`, for projects that need it: for example, a project whose `.nvmrc` or `package.json` `engines` field asks for Node 26.
+
+Node 26 is not on `PATH`. Put it first when you need it:
+
+```bash
+# For one command
+PATH=/opt/node-26/bin:$PATH npm ci
+
+# For the rest of this shell
+export PATH=/opt/node-26/bin:$PATH
+node --version   # v26.x
+```
+
+- Install global tools (`npm install -g`) only with the default Node 22. Both versions share npm's global folder (`~/.npm-global`), which the installer and the weekly updater manage with Node 22.
+- nvm and fnm are not included.
+- The Node 26 version is pinned in the image and changes only with image releases. Rebuild the container to get a newer one.
+
 ## Health, Rescue and Cleanup
 
 ### `ai-docker status`

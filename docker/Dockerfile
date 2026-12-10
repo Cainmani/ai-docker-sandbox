@@ -92,7 +92,8 @@ RUN curl -fsSL https://tailscale.com/install.sh -o /tmp/tailscale-install.sh && 
     bash /tmp/tailscale-install.sh && \
     rm -f /tmp/tailscale-install.sh
 
-# Install Node.js 22.x LTS from NodeSource (required for Gemini CLI)
+# Install Node.js 22.x LTS from NodeSource: the default node, which the
+# npm-installed CLI tools need.
 # Download script first to avoid curl-pipe-shell supply-chain risk
 RUN curl -fsSL https://deb.nodesource.com/setup_22.x -o /tmp/nodesource-setup.sh && \
     bash /tmp/nodesource-setup.sh && \
@@ -100,6 +101,31 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x -o /tmp/nodesource-setup.sh
     apt-get install -y nodejs && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
+
+# Node.js 26 alongside Node 22, for projects that need Node 26 (for example,
+# an .nvmrc or package.json "engines" that asks for 26). It is the official
+# nodejs.org tarball, pinned and checked against its SHA-256 before unpacking.
+# It is not on PATH, so the default node stays Node 22. To use it:
+#   PATH=/opt/node-26/bin:$PATH npm ci      (one command)
+#   export PATH=/opt/node-26/bin:$PATH      (the rest of the shell)
+# Version and checksums: https://nodejs.org/dist/v<version>/SHASUMS256.txt
+# CI's check-pinned-versions job reads NODE_26_VERSION and flags a newer 26.x.
+ARG NODE_26_VERSION=26.15.0
+ARG NODE_26_SHA256_X64=a531f5c08156828506cb0db029ef0ed4c4411482a2961763bcb1408ff2dbc0c0
+ARG NODE_26_SHA256_ARM64=7fee839b2ac4e5f1ed4cf56c2e484b317e9ca8e06b7829fa10ba465a98251e67
+RUN arch="$(dpkg --print-architecture)" \
+    && case "$arch" in \
+         amd64) node_arch=x64; node_sha256="$NODE_26_SHA256_X64" ;; \
+         arm64) node_arch=arm64; node_sha256="$NODE_26_SHA256_ARM64" ;; \
+         *) echo "Node 26: unsupported architecture: $arch" >&2; exit 1 ;; \
+       esac \
+    && curl -fsSL "https://nodejs.org/dist/v${NODE_26_VERSION}/node-v${NODE_26_VERSION}-linux-${node_arch}.tar.gz" \
+         -o /tmp/node-26.tar.gz \
+    && echo "${node_sha256}  /tmp/node-26.tar.gz" | sha256sum --check --strict \
+    && mkdir -p /opt/node-26 \
+    && tar -xzf /tmp/node-26.tar.gz -C /opt/node-26 --strip-components=1 --no-same-owner \
+    && rm -f /tmp/node-26.tar.gz \
+    && test "$(/opt/node-26/bin/node --version)" = "v${NODE_26_VERSION}"
 
 # Note: pipx was removed (SEC-005/DEP-017) — installed but never used
 
