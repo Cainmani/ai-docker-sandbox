@@ -108,12 +108,12 @@ The EXE embeds a 5.1 host and every child process is `powershell.exe` (never `pw
 
 ### The AI routers are opt-in and mutually exclusive
 
-9router / OmniRoute are **not** installed by `install_cli_tools.sh`. They install on demand via `ai_router_exec` (`docker/lib/router_utils.sh`), which backs the `9router`/`omniroute` shell commands: install-if-missing (prompted), reclaim the shared port from any stale listener (`ai_router_free_port` — kills the `next-server` child, not just the tracked parent), then run foreground bound to `0.0.0.0`. `ai_router_install` enforces "only one at a time" (installing one removes the other) and writes the single pin to `~/.npm-pinned-tools`. There is intentionally **no** CLI-routing / provider-config injection — providers are configured in the router's own dashboard.
+9router / OmniRoute are **not** installed by `install_cli_tools.sh`. They install on demand via `ai_router_exec` (`docker/lib/router_utils.sh`), which backs the `9router`/`omniroute` shell commands: install-if-missing (prompted), reclaim the shared port from any stale listener (`ai_router_free_port` — kills the `next-server` child, not just the tracked parent), then run foreground bound to `0.0.0.0`. `ai_router_install` enforces "only one at a time" (installing one removes the other) and replaces the router pin in `~/.npm-pinned-tools`, keeping other tools' pins. There is intentionally **no** CLI-routing / provider-config injection — providers are configured in the router's own dashboard.
 
 ### npm version pins are literals, and the updater must not defeat them
 
 - CI's `check-pinned-versions` job **greps for literal `name@version` strings**: auto-installed tools in `install_cli_tools.sh`, and the routers in `docker/lib/router_utils.sh` (`AI_ROUTER_PIN_9ROUTER`/`AI_ROUTER_PIN_OMNIROUTE`). Keep the pins as literals even when refactoring into variables.
-- `auto_update.sh` updates every global npm package **except** those in the pin manifest `~/.npm-pinned-tools` (the credential-holding routers, whose version must only change via a release). `ai_router_install` writes the manifest when a router is installed; the updater excludes those names from `npm update -g` and still re-applies the pins afterwards as a guard.
+- `auto_update.sh` updates every global npm package **except** those in the pin manifest `~/.npm-pinned-tools` (the credential-holding routers, whose version must only change via a release). `ai_router_install` writes its router line when a router is installed (other lines are kept); the updater excludes those names from `npm update -g` and still re-applies the pins afterwards as a guard.
 
 ### The update status record is the single source of truth for update health
 

@@ -76,8 +76,14 @@ ai_router_install() {
         echo "ERROR: failed to install $pin. Try manually: npm install -g $pin" >&2
         return 1
     fi
-    # Record the single active pin so auto_update.sh holds it at this version.
-    printf '%s\n' "$pin" > "${HOME}/.npm-pinned-tools"
+    # Record the single active router pin so auto_update.sh holds it at this
+    # version. Only router lines are replaced: other tools' pins in the shared
+    # manifest (e.g. the Playwright CLI's) are kept.
+    local manifest="${HOME}/.npm-pinned-tools"
+    {
+        [ -f "$manifest" ] && grep -vE '^(9router|omniroute)@' "$manifest" || true
+        printf '%s\n' "$pin"
+    } > "${manifest}.tmp.$$" && mv -f "${manifest}.tmp.$$" "$manifest"
     return 0
 }
 

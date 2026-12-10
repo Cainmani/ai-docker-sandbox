@@ -411,7 +411,9 @@ apply_updates() {
             case "$pin" in ''|'#'*) continue ;; esac
             pin_name=${pin%@*}
             pin_version=${pin##*@}
-            installed_version=$(npm list -g "$pin_name" 2>/dev/null | grep -o "${pin_name}@[0-9][^ ]*" | head -n1 | cut -d@ -f2)
+            # The version follows the LAST @: a scoped name (@scope/name) has its own.
+            installed_version=$(npm list -g "$pin_name" 2>/dev/null | grep -o "${pin_name}@[0-9][^ ]*" | head -n1)
+            installed_version=${installed_version##*@}
             # Missing package is handled by the reinstall loop above; only fix drift.
             if [ -n "$installed_version" ] && [ "$installed_version" != "$pin_version" ]; then
                 update_log "${YELLOW}[PINNED]${NC} $pin_name moved to $installed_version but is pinned - restoring $pin_version..."
